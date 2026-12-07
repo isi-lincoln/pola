@@ -72,6 +72,11 @@ type SRPolicy struct {
 
 	CandidatePath CandidatePath `json:"candidatePath"`
 
+	// BindingSID, if non-zero, is the MPLS binding-SID label sent in the
+	// PCInitiate's TE-PATH-BINDING TLV (RFC 9604): the head-end programs a
+	// BSID -> segment-list LFIB entry for the policy.
+	BindingSID uint32 `json:"bindingSid,omitempty"`
+
 	// PlspID, LSPID, and State are PCEP-assigned state, not policy identity.
 	PlspID uint32      `json:"plspId,omitempty"`
 	LSPID  uint16      `json:"lspId,omitempty"`

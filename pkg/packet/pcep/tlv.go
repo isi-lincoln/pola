@@ -278,6 +278,7 @@ var tlvMap = map[TLVType]func() TLVInterface{
 	TLVSRPolicyCPathID:         func() TLVInterface { return &SRPolicyCandidatePathIdentifier{} },
 	TLVSRPolicyCPathPreference: func() TLVInterface { return &SRPolicyCandidatePathPreference{} },
 	TLVColor:                   func() TLVInterface { return &Color{} },
+	TLVTePathBinding:           func() TLVInterface { return &TEPathBinding{} },
 	TLVSRPolicyCapability:      func() TLVInterface { return &SRPolicyCapability{} },
 
 	// Juniper vendor-specific Association TLVs.
@@ -1953,6 +1954,81 @@ func (tlv *Color) Type() TLVType {
 // Len implements TLVInterface.
 func (tlv *Color) Len() int {
 	return int(TLVValueOffset + TLVColorValueLength)
+}
+
+// TEPathBindingMPLSValueLength is the TE-PATH-BINDING value length for an MPLS
+// label binding (BT=0, RFC 9604 §4): BT(1) flags(1) reserved(2) label(3),
+// padded to 8 on the wire.
+const TEPathBindingMPLSValueLength uint16 = 7
+
+// TEPathBinding represents the TE-PATH-BINDING TLV (RFC 9604). Pola sends it
+// with an MPLS label (BT=0). A received binding of another type is kept as
+// raw bytes rather than rejected: a PCC may report one, and failing the
+// decode would drop the whole report.
+type TEPathBinding struct {
+	BindingType uint8
+	Flags       uint8
+	// Label is the 20-bit MPLS label when BindingType is 0.
+	Label uint32
+	// Value is the binding value as received, for other binding types.
+	Value []byte
+}
+
+// DecodeFromBytes implements TLVInterface.
+func (tlv *TEPathBinding) DecodeFromBytes(data []byte) error {
+	valueLen, err := decodeTLVLength(data, true)
+	if err != nil {
+		return fmt.Errorf("TEPathBinding: %w", err)
+	}
+
+	if valueLen < 4 {
+		return fmt.Errorf("TEPathBinding: invalid value length %d", valueLen)
+	}
+
+	value := data[TLVValueOffset : TLVValueOffset+valueLen]
+	tlv.BindingType, tlv.Flags = value[0], value[1]
+	tlv.Value = slices.Clone(value[4:])
+
+	if tlv.BindingType == 0 && valueLen >= int(TEPathBindingMPLSValueLength) {
+		// the label occupies the high 20 bits of the 3 label octets
+		tlv.Label = (uint32(value[4])<<16 | uint32(value[5])<<8 | uint32(value[6])) >> 4
+	}
+
+	return nil
+}
+
+// Serialize implements TLVInterface. Only the MPLS form (BT=0) is encoded.
+func (tlv *TEPathBinding) Serialize() ([]byte, error) {
+	if tlv.BindingType != 0 {
+		return nil, fmt.Errorf("TEPathBinding: encoding binding type %d is not supported", tlv.BindingType)
+	}
+
+	if tlv.Label >= 1<<20 {
+		return nil, fmt.Errorf("TEPathBinding: label %d does not fit in 20 bits", tlv.Label)
+	}
+
+	value := make([]byte, TEPathBindingMPLSValueLength+1) // +1: pad to 4
+	binary.BigEndian.PutUint32(value[4:], tlv.Label<<12)
+
+	return AppendByteSlices(
+		Uint16ToByteSlice(tlv.Type()),
+		Uint16ToByteSlice(TEPathBindingMPLSValueLength),
+		value,
+	), nil
+}
+
+// Type implements TLVInterface.
+func (tlv *TEPathBinding) Type() TLVType {
+	return TLVTePathBinding
+}
+
+// Len implements TLVInterface.
+func (tlv *TEPathBinding) Len() int {
+	if tlv.BindingType != 0 {
+		return paddedLength(TLVValueOffset+4+len(tlv.Value), TLVAlignment)
+	}
+
+	return TLVValueOffset + int(TEPathBindingMPLSValueLength) + 1
 }
 
 // SRPolicyCapability represents the SRPOLICY-CAPABILITY TLV (RFC 9862 §5.1).

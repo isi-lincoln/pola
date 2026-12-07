@@ -764,6 +764,9 @@ func NewPCInitiateMessage(srpID uint32, srPolicy table.SRPolicy, opt ...Opt) (*P
 
 	// PLSP-ID is 0 on instantiation; the PCC assigns it (RFC 8281 §5.3.1).
 	m.LSPObject = NewLSPObject(srPolicy.Name, colorTLVValue(color, opts, m.AssociationObject), 0)
+	if srPolicy.BindingSID != 0 {
+		m.LSPObject.TLVs = append(m.LSPObject.TLVs, &TEPathBinding{Label: srPolicy.BindingSID})
+	}
 
 	return m, nil
 }
