@@ -1935,6 +1935,8 @@ func TestToPBPolicyState(t *testing.T) {
 		{name: "up", in: table.PolicyUp, want: pb.SRPolicyState_SR_POLICY_STATE_UP},
 		{name: "active", in: table.PolicyActive, want: pb.SRPolicyState_SR_POLICY_STATE_ACTIVE},
 		{name: "unknown", in: table.PolicyUnknown, want: pb.SRPolicyState_SR_POLICY_STATE_UNKNOWN},
+		{name: "going-up", in: table.PolicyGoingUp, want: pb.SRPolicyState_SR_POLICY_STATE_UNKNOWN},
+		{name: "going-down", in: table.PolicyGoingDown, want: pb.SRPolicyState_SR_POLICY_STATE_UNKNOWN},
 		{name: "unrecognized maps to unspecified", in: table.PolicyState("bogus"), want: pb.SRPolicyState_SR_POLICY_STATE_UNSPECIFIED},
 	}
 	for _, tt := range tests {

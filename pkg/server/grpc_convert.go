@@ -433,7 +433,8 @@ func toPBPolicyState(state table.PolicyState) pb.SRPolicyState {
 		return pb.SRPolicyState_SR_POLICY_STATE_UP
 	case table.PolicyActive:
 		return pb.SRPolicyState_SR_POLICY_STATE_ACTIVE
-	case table.PolicyUnknown:
+	case table.PolicyUnknown, table.PolicyGoingDown, table.PolicyGoingUp:
+		// the API has no values for the transitional states
 		return pb.SRPolicyState_SR_POLICY_STATE_UNKNOWN
 	default:
 		return pb.SRPolicyState_SR_POLICY_STATE_UNSPECIFIED

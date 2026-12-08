@@ -5284,8 +5284,8 @@ func TestResolvePolicyState(t *testing.T) {
 		{"DOWN (RFC 8231 Table 2, O=0)", 0x00, table.PolicyDown},
 		{"UP (RFC 8231 Table 2, O=1)", 0x01, table.PolicyUp},
 		{"ACTIVE (RFC 8231 Table 2, O=2)", 0x02, table.PolicyActive},
-		{"GOING-DOWN (RFC 8231 Table 2, O=3, unhandled)", 0x03, table.PolicyUnknown},
-		{"GOING-UP (RFC 8231 Table 2, O=4, unhandled)", 0x04, table.PolicyUnknown},
+		{"GOING-DOWN (RFC 8231 Table 2, O=3)", 0x03, table.PolicyGoingDown},
+		{"GOING-UP (RFC 8231 Table 2, O=4)", 0x04, table.PolicyGoingUp},
 		{"reserved value", 0x07, table.PolicyUnknown},
 	}
 	for _, tc := range cases {

@@ -2550,7 +2550,7 @@ func associationPreference(assoc *pcep.AssociationObject) *uint32 {
 	return nil
 }
 
-// resolvePolicyState converts O-Flag to internal PolicyState.
+// resolvePolicyState converts O-Flag (RFC 8231 §7.3) to internal PolicyState.
 func resolvePolicyState(oflag uint8) table.PolicyState {
 	switch oflag {
 	case 0x00:
@@ -2559,6 +2559,10 @@ func resolvePolicyState(oflag uint8) table.PolicyState {
 		return table.PolicyUp
 	case 0x02:
 		return table.PolicyActive
+	case 0x03:
+		return table.PolicyGoingDown
+	case 0x04:
+		return table.PolicyGoingUp
 	default:
 		return table.PolicyUnknown
 	}

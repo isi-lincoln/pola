@@ -22,6 +22,12 @@ const (
 	PolicyUp = PolicyState("up")
 	// PolicyActive indicates that the SR Policy is active.
 	PolicyActive = PolicyState("active")
+	// PolicyGoingDown indicates that the SR Policy is being torn down
+	// (RFC 8231 §7.3, operational status 3).
+	PolicyGoingDown = PolicyState("going-down")
+	// PolicyGoingUp indicates that the SR Policy is being signaled
+	// (RFC 8231 §7.3, operational status 4).
+	PolicyGoingUp = PolicyState("going-up")
 	// PolicyUnknown indicates that the SR Policy state is unknown.
 	PolicyUnknown = PolicyState("unknown")
 )
