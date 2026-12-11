@@ -83,6 +83,13 @@ type SRPolicy struct {
 	// BSID -> segment-list LFIB entry for the policy.
 	BindingSID uint32 `json:"bindingSid,omitempty"`
 
+	// Bandwidth is the LSP's requested bandwidth in bytes per second, the
+	// PCEP BANDWIDTH object's value (RFC 5440 §7.7). On a policy to send it
+	// is the rate signalled in the PCInitiate or PCUpd, which carries no
+	// BANDWIDTH object when it is zero. On a policy registered from a PCRpt
+	// it is the rate the PCC reported, zero when the report carried none.
+	Bandwidth float32 `json:"bandwidth,omitempty"`
+
 	// PlspID, LSPID, and State are PCEP-assigned state, not policy identity.
 	PlspID uint32      `json:"plspId,omitempty"`
 	LSPID  uint16      `json:"lspId,omitempty"`

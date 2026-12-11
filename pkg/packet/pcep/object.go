@@ -360,10 +360,52 @@ func ValidateTimers(keepalive uint8, deadTimer *uint8) error {
 	return nil
 }
 
+// BANDWIDTH object types (RFC 5440 §7.7).
+const (
+	// ObjectTypeBandwidthRequested is the bandwidth requested for the LSP.
+	ObjectTypeBandwidthRequested ObjectType = 0x01
+	// ObjectTypeBandwidthExisting is the bandwidth of an existing LSP being
+	// reoptimized.
+	ObjectTypeBandwidthExisting ObjectType = 0x02
+)
+
 // BandwidthObject is a PCEP Bandwidth object (RFC 5440 §7.7).
+//
+// Bandwidth holds the body's 32 bits exactly as they are on the wire: an
+// IEEE-754 single-precision float in bytes per second, not an integer. Use
+// BytesPerSecond to read the value and NewBandwidthObject to build one.
 type BandwidthObject struct {
 	ObjectType ObjectType
 	Bandwidth  uint32
+}
+
+// NewBandwidthObject returns a requested-bandwidth object (type 1) carrying
+// bytesPerSecond.
+func NewBandwidthObject(bytesPerSecond float32) *BandwidthObject {
+	return &BandwidthObject{
+		ObjectType: ObjectTypeBandwidthRequested,
+		Bandwidth:  math.Float32bits(bytesPerSecond),
+	}
+}
+
+// BytesPerSecond returns the bandwidth the object carries, in bytes per second.
+func (o *BandwidthObject) BytesPerSecond() float32 {
+	return math.Float32frombits(o.Bandwidth)
+}
+
+// Serialize encodes the BandwidthObject into bytes.
+func (o *BandwidthObject) Serialize() []uint8 {
+	header := NewCommonObjectHeader(ObjectClassBandwidth, o.ObjectType, o.Len())
+	body := make([]uint8, 4)
+	binary.BigEndian.PutUint32(body, o.Bandwidth)
+
+	return AppendByteSlices(header.Serialize(), body)
+}
+
+// Len returns the wire length of the BandwidthObject.
+func (o *BandwidthObject) Len() uint16 {
+	// CommonObjectHeader(4byte) + Bandwidth(4byte)
+	return commonObjectHeaderLength + 4
 }
 
 // DecodeFromBytes decodes the given bytes into the BandwidthObject.

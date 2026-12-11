@@ -2613,6 +2613,7 @@ func (ss *Session) updateOrCreatePolicy(sr *pcep.StateReport, segmentList []tabl
 
 			p.Color = color
 			p.CandidatePath.Preference = preference
+			p.Bandwidth = reportedBandwidth(sr)
 		}
 
 		return nil
@@ -2624,6 +2625,7 @@ func (ss *Session) updateOrCreatePolicy(sr *pcep.StateReport, segmentList []tabl
 	}
 
 	p := table.NewSRPolicy(sr.LSPObject.PlspID, sr.LSPObject.Name, segmentList, src, dst, color, preference, lspID, state)
+	p.Bandwidth = reportedBandwidth(sr)
 	if intent, ok := ss.takeSRPolicyIntent(sr.SrpObject.SrpID); ok {
 		// Restore the candidate path from intent, but keep the resolved preference.
 		p.CandidatePath = intent.candidatePath
@@ -2633,6 +2635,18 @@ func (ss *Session) updateOrCreatePolicy(sr *pcep.StateReport, segmentList []tabl
 	ss.srPolicies = append(ss.srPolicies, p)
 
 	return nil
+}
+
+// reportedBandwidth returns the requested bandwidth (BANDWIDTH object type 1)
+// a state report carries, in bytes per second, or 0 when it carries none.
+func reportedBandwidth(sr *pcep.StateReport) float32 {
+	for _, bw := range sr.BandwidthObjects {
+		if bw.ObjectType == pcep.ObjectTypeBandwidthRequested {
+			return bw.BytesPerSecond()
+		}
+	}
+
+	return 0
 }
 
 // reportEndpoints returns the LSP endpoints, falling back to the association

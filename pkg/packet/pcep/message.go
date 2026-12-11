@@ -644,10 +644,14 @@ type PCInitiateMessage struct {
 	EndpointsObject         *EndpointsObject
 	EroObject               *EroObject
 	AssociationObject       *AssociationObject
+	BandwidthObject         *BandwidthObject
 	VendorInformationObject *VendorInformationObject
 }
 
-// Serialize encodes the PCInitiateMessage into bytes.
+// Serialize encodes the PCInitiateMessage into bytes. Objects go in RFC 8281
+// order as extended by RFC 8697 §6.3.1: <SRP> <LSP> [<END-POINTS>] <ERO>
+// [<association-list>] [<attribute-list>], the BANDWIDTH and the
+// VENDOR-INFORMATION object (RFC 7470) being attributes.
 func (m *PCInitiateMessage) Serialize() ([]uint8, error) {
 	byteSrpObject, err := m.SrpObject.Serialize()
 	if err != nil {
@@ -680,6 +684,11 @@ func (m *PCInitiateMessage) Serialize() ([]uint8, error) {
 		}
 	}
 
+	var byteBandwidthObject []uint8
+	if m.BandwidthObject != nil {
+		byteBandwidthObject = m.BandwidthObject.Serialize()
+	}
+
 	var byteVendorInformationObject []uint8
 	if m.VendorInformationObject != nil {
 		if byteVendorInformationObject, err = m.VendorInformationObject.Serialize(); err != nil {
@@ -688,7 +697,7 @@ func (m *PCInitiateMessage) Serialize() ([]uint8, error) {
 	}
 
 	pcinitiateMessageLength, err := messageLength(
-		byteSrpObject, byteLSPObject, byteEndpointsObject, byteEroObject, byteAssociationObject, byteVendorInformationObject,
+		byteSrpObject, byteLSPObject, byteEndpointsObject, byteEroObject, byteAssociationObject, byteBandwidthObject, byteVendorInformationObject,
 	)
 	if err != nil {
 		return nil, err
@@ -697,7 +706,7 @@ func (m *PCInitiateMessage) Serialize() ([]uint8, error) {
 	pcinitiateHeader := NewCommonHeader(MessageTypeLSPInitReq, pcinitiateMessageLength)
 	bytePCInitiateHeader := pcinitiateHeader.Serialize()
 	bytePCInitiateMessage := AppendByteSlices(
-		bytePCInitiateHeader, byteSrpObject, byteLSPObject, byteEndpointsObject, byteEroObject, byteAssociationObject, byteVendorInformationObject,
+		bytePCInitiateHeader, byteSrpObject, byteLSPObject, byteEndpointsObject, byteEroObject, byteAssociationObject, byteBandwidthObject, byteVendorInformationObject,
 	)
 
 	return bytePCInitiateMessage, nil
@@ -727,6 +736,10 @@ func NewPCInitiateMessage(srpID uint32, srPolicy table.SRPolicy, opt ...Opt) (*P
 	}
 
 	if m.EroObject, err = NewEroObject(srPolicy.SegmentList); err != nil {
+		return nil, err
+	}
+
+	if m.BandwidthObject, err = bandwidthToSend(srPolicy); err != nil {
 		return nil, err
 	}
 
@@ -769,6 +782,21 @@ func NewPCInitiateMessage(srpID uint32, srPolicy table.SRPolicy, opt ...Opt) (*P
 	}
 
 	return m, nil
+}
+
+// bandwidthToSend returns the requested-bandwidth object for srPolicy, or nil
+// when its Bandwidth is zero: no object is sent and the message is as it was
+// before the field existed.
+func bandwidthToSend(srPolicy table.SRPolicy) (*BandwidthObject, error) {
+	bw := srPolicy.Bandwidth
+	switch {
+	case bw == 0:
+		return nil, nil
+	case math.IsNaN(float64(bw)), math.IsInf(float64(bw), 0), bw < 0:
+		return nil, fmt.Errorf("SR Policy bandwidth %v is not a finite, non-negative rate", bw)
+	}
+
+	return NewBandwidthObject(bw), nil
 }
 
 func colorPreferenceToSend(srPolicy table.SRPolicy) (color, preference uint32, err error) {
@@ -822,12 +850,14 @@ func NewPCInitiateDeleteMessage(srpID uint32, srPolicy table.SRPolicy) (*PCIniti
 
 // PCUpdMessage is a PCEP Update message.
 type PCUpdMessage struct {
-	SrpObject *SrpObject
-	LSPObject *LSPObject
-	EroObject *EroObject
+	SrpObject       *SrpObject
+	LSPObject       *LSPObject
+	EroObject       *EroObject
+	BandwidthObject *BandwidthObject
 }
 
-// Serialize encodes the PCUpdMessage into bytes.
+// Serialize encodes the PCUpdMessage into bytes, in RFC 8231 §6.2 order:
+// <SRP> <LSP> <ERO> [<attribute-list>], BANDWIDTH being an attribute.
 func (m *PCUpdMessage) Serialize() ([]uint8, error) {
 	byteSrpObject, err := m.SrpObject.Serialize()
 	if err != nil {
@@ -844,14 +874,19 @@ func (m *PCUpdMessage) Serialize() ([]uint8, error) {
 		return nil, err
 	}
 
-	pcupdMessageLength, err := messageLength(byteSrpObject, byteLSPObject, byteEroObject)
+	var byteBandwidthObject []uint8
+	if m.BandwidthObject != nil {
+		byteBandwidthObject = m.BandwidthObject.Serialize()
+	}
+
+	pcupdMessageLength, err := messageLength(byteSrpObject, byteLSPObject, byteEroObject, byteBandwidthObject)
 	if err != nil {
 		return nil, err
 	}
 
 	pcupdHeader := NewCommonHeader(MessageTypeUpdate, pcupdMessageLength)
 	bytePCUpdHeader := pcupdHeader.Serialize()
-	bytePCUpdMessage := AppendByteSlices(bytePCUpdHeader, byteSrpObject, byteLSPObject, byteEroObject)
+	bytePCUpdMessage := AppendByteSlices(bytePCUpdHeader, byteSrpObject, byteLSPObject, byteEroObject, byteBandwidthObject)
 
 	return bytePCUpdMessage, nil
 }
@@ -869,6 +904,10 @@ func NewPCUpdMessage(srpID uint32, srPolicy table.SRPolicy) (*PCUpdMessage, erro
 	// A nil color omits the COLOR TLV, leaving the value set at instantiation.
 	m.LSPObject = NewLSPObject(srPolicy.Name, nil, srPolicy.PlspID)
 	if m.EroObject, err = NewEroObject(srPolicy.SegmentList); err != nil {
+		return nil, err
+	}
+
+	if m.BandwidthObject, err = bandwidthToSend(srPolicy); err != nil {
 		return nil, err
 	}
 

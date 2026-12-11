@@ -6684,3 +6684,31 @@ func TestUpdateOrCreatePolicy_StaleReportKeepsIntent(t *testing.T) {
 	require.NotNil(t, policy.CandidatePath.Dynamic, "intent lost by stale report")
 	assert.Equal(t, new(uint32(100)), policy.CandidatePath.Preference, "newer reported preference must be kept")
 }
+
+// A PCC that echoes the BANDWIDTH object in its report (FRR pathd does for a
+// PCInitiate that carried one) has the rate recorded on the registered
+// policy; a later report without it clears it.
+func TestRegisterSRPolicy_RecordsReportedBandwidth(t *testing.T) {
+	t.Parallel()
+
+	ss := NewSession(testLocalOpen(1), netip.MustParseAddr("10.0.255.1"), nil, logger.NewNop(), nil, 0)
+
+	sr := newTestStateReport(t, 1, 0)
+	sr.BandwidthObjects = []*pcep.BandwidthObject{
+		{ObjectType: pcep.ObjectTypeBandwidthExisting, Bandwidth: math.Float32bits(1)},
+		pcep.NewBandwidthObject(12.5e6),
+	}
+	require.NoError(t, ss.RegisterSRPolicy(sr))
+
+	policy, found := ss.SearchSRPolicy(1)
+	require.True(t, found)
+	assert.InDelta(t, 12.5e6, policy.Bandwidth, 0, "the requested (type 1) bandwidth is recorded")
+
+	next := newTestStateReport(t, 1, 0)
+	next.LSPObject.LSPID++
+	require.NoError(t, ss.RegisterSRPolicy(next))
+
+	policy, found = ss.SearchSRPolicy(1)
+	require.True(t, found)
+	assert.Zero(t, policy.Bandwidth)
+}
